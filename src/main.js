@@ -4,8 +4,11 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   setDoc,
+  where,
 } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { db } from "./firebase.js";
@@ -794,7 +797,19 @@ async function syncAppointment(leadDocId, payload) {
 
 async function removeLead(id) {
   await deleteDoc(doc(db, COLLECTION, id));
-  await deleteDoc(doc(db, APPOINTMENTS, id));
+  // الموعد الأساسي غالباً بنفس الـ id
+  try {
+    await deleteDoc(doc(db, APPOINTMENTS, id));
+  } catch (err) {
+    console.warn("appointment delete skipped", err);
+  }
+  // مواعيد المتابعة / المواعيد المرتبطة بنفس العميل
+  try {
+    const linked = await getDocs(query(collection(db, APPOINTMENTS), where("leadId", "==", id)));
+    await Promise.all(linked.docs.map((item) => deleteDoc(item.ref)));
+  } catch (err) {
+    console.warn("linked appointments delete skipped", err);
+  }
 }
 
 form.addEventListener("submit", async (e) => {
@@ -912,8 +927,10 @@ cancelEditBtn.addEventListener("click", () => {
 phone.addEventListener("input", checkDuplicatePhone);
 
 async function handleLeadAction(e) {
-  const editId = e.target.getAttribute("data-edit");
-  const deleteId = e.target.getAttribute("data-delete");
+  const editBtn = e.target.closest("[data-edit]");
+  const deleteBtnEl = e.target.closest("[data-delete]");
+  const editId = editBtn?.getAttribute("data-edit");
+  const deleteId = deleteBtnEl?.getAttribute("data-delete");
 
   if (editId) {
     const lead = leads.find((l) => l.id === editId);
@@ -948,10 +965,13 @@ async function handleLeadAction(e) {
 
   if (deleteId) {
     const lead = leads.find((l) => l.id === deleteId);
-    if (!lead) return;
+    if (!lead) {
+      showToast("العميل مش موجود في السجل الحالي");
+      return;
+    }
     const ok = confirm(`حذف العميل "${lead.customerName}" من سجل الفريق؟`);
     if (!ok) return;
-    const deleteBtn = e.target.closest("button") || e.target;
+    const deleteBtn = deleteBtnEl || e.target.closest("button") || e.target;
     await withBusy(
       deleteBtn,
       async () => {
@@ -961,7 +981,7 @@ async function handleLeadAction(e) {
           showToast("تم حذف العميل من السجل المشترك");
         } catch (err) {
           console.error(err);
-          showToast("فشل الحذف");
+          showToast("فشل الحذف — راجع صلاحيات Firestore");
         }
       },
       { loadingText: "جاري الحذف..." }

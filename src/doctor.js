@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   setDoc,
@@ -56,6 +57,7 @@ const dialogStatus = document.getElementById("dialogStatus");
 const dialogTitle = document.getElementById("dialogTitle");
 const saveApptBtn = document.getElementById("saveApptBtn");
 const cancelApptBtn = document.getElementById("cancelApptBtn");
+const deleteApptBtn = document.getElementById("deleteApptBtn");
 const confirmApptBtn = document.getElementById("confirmApptBtn");
 const completeVisitBtn = document.getElementById("completeVisitBtn");
 const saveVisitEditBtn = document.getElementById("saveVisitEditBtn");
@@ -799,6 +801,10 @@ function openDialog(appt) {
   if (followUpBlock) followUpBlock.hidden = status !== "confirmed";
   saveApptBtn.hidden = scheduleLocked;
   cancelApptBtn.hidden = scheduleLocked;
+  // المسح النهائي للمواعيد الملغاة أو المكتملة الغلط (بعد التأكيد)
+  if (deleteApptBtn) {
+    deleteApptBtn.hidden = !(status === "cancelled" || status === "completed");
+  }
   saveApptBtn.textContent = "حفظ التعديل";
 
   if (status === "confirmed") {
@@ -1171,9 +1177,26 @@ async function shareCurrentInvoice() {
   }
 }
 
+function moneyInt(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.round(n);
+}
+
 function buildMainSitePayload(appt) {
   const visit = appt.visit || {};
   const completedAt = visit.completedAt || appt.updatedAt || new Date().toISOString();
+  const procedures = visitLineItems(visit, appt)
+    .filter((item) => item.name)
+    .map((item) => ({
+      name: item.name,
+      cost_egp: moneyInt(item.amountEgp),
+    }));
+  const costEgp = moneyInt(
+    procedures.length ? sumLineItems(procedures.map((p) => ({ amountEgp: p.cost_egp }))) : visitInvoiceTotalEgp(visit, appt)
+  );
+  const paidEgp = Math.min(moneyInt(visit.paidEgp), costEgp);
+  const caseCostEgp = Math.min(moneyInt(visitCaseCostEgpOf(visit)), costEgp);
   return {
     external_source: DOC_SYNC.externalSource,
     external_id: appt.id,
@@ -1199,14 +1222,11 @@ function buildMainSitePayload(appt) {
     },
     visit: {
       service_name: visit.serviceName || appt.service || "كشف منزلي",
-      cost_egp: visitInvoiceTotalEgp(visit, appt),
-      paid_egp: Number(visit.paidEgp) || 0,
-      case_cost_egp: visitCaseCostEgpOf(visit),
+      cost_egp: costEgp,
+      paid_egp: paidEgp,
+      case_cost_egp: caseCostEgp,
       case_cost_note: String(visit.caseCostNote || "").trim() || null,
-      procedures: visitLineItems(visit, appt).map((item) => ({
-        name: item.name,
-        cost_egp: item.amountEgp,
-      })),
+      procedures,
       clinical_notes: visit.clinicalNotes || appt.details || null,
       chief_complaint: visit.clinicalNotes || null,
       diagnosis: visit.clinicalNotes || null,
@@ -1738,6 +1758,40 @@ async function cancelAppointment() {
   );
 }
 
+async function deleteAppointmentPermanently() {
+  const id = editApptId.value;
+  const appt = appointments.find((a) => a.id === id);
+  if (!appt) return;
+  const status = normalizeStatus(appt);
+  if (status !== "cancelled" && status !== "completed") {
+    showToast("ألغِ الموعد أولاً، أو استخدم الحذف للمكتمل/الملغى فقط");
+    return;
+  }
+
+  const label = appt.patientName || "المريض";
+  const ok = confirm(
+    status === "completed"
+      ? `حذف زيارة "${label}" نهائياً من سجل الطبيب؟ (سجل الموقع الرئيسي مش هيتأثر تلقائياً)`
+      : `حذف موعد "${label}" الملغى نهائياً؟`
+  );
+  if (!ok) return;
+
+  await withBusy(
+    deleteApptBtn || cancelApptBtn,
+    async () => {
+      try {
+        await deleteDoc(doc(db, APPOINTMENTS, id));
+        apptDialog.close();
+        showToast("تم حذف الموعد من السجل");
+      } catch (err) {
+        console.error(err);
+        showToast("فشل حذف الموعد");
+      }
+    },
+    { loadingText: "جاري الحذف..." }
+  );
+}
+
 function canNotify() {
   return "Notification" in window && Notification.permission === "granted";
 }
@@ -2129,6 +2183,12 @@ function bindUi() {
   cancelApptBtn.addEventListener("click", () => {
     cancelAppointment();
   });
+
+  if (deleteApptBtn) {
+    deleteApptBtn.addEventListener("click", () => {
+      deleteAppointmentPermanently();
+    });
+  }
 
   document.querySelectorAll('input[name="followUpBooked"]').forEach((radio) => {
     radio.addEventListener("change", () => {
