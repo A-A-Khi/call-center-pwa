@@ -1287,6 +1287,15 @@ async function syncAppointmentToMainSite(appt) {
         patientCode: body?.patientCode || null,
         patientCreated: Boolean(body?.patientCreated),
         created: Boolean(body?.created),
+        caseCostEgp: moneyInt(body?.caseCostEgp ?? visitCaseCostEgpOf(appt.visit)),
+        caseCostNote: body?.caseCostNote || appt.visit?.caseCostNote || null,
+        splitBasisEgp:
+          body?.splitBasisEgp != null
+            ? moneyInt(body.splitBasisEgp)
+            : Math.max(
+                0,
+                moneyInt(appt.visit?.paidEgp) - moneyInt(visitCaseCostEgpOf(appt.visit))
+              ),
       },
       updatedAt: syncedAt,
     },
@@ -1500,13 +1509,18 @@ async function completeVisit() {
         try {
           const result = await syncAppointmentToMainSite(fresh);
           const code = result?.patientCode ? ` · ${result.patientCode}` : "";
+          const labSynced = moneyInt(result?.caseCostEgp ?? caseCostEgp);
+          const labMsg =
+            labSynced > 0 ? ` · معمل ${labSynced} ج اتبعت للموقع قبل التوزيع` : "";
           const followMsg = followUpCreated
             ? ` · ومتابعة ${formatDateLabel(followUpDate)}`
             : "";
-          showToast(`تم إصدار الفاتورة ومزامنتها${code}${followMsg}`);
+          showToast(`تم إصدار الفاتورة ومزامنتها${code}${labMsg}${followMsg}`);
           notifyDoctor(
             followUpCreated ? "فاتورة + متابعة" : "فاتورة جاهزة للمشاركة",
-            `${appt.patientName || "مريض"} · ${serviceName} · ${costEgp} ج`
+            `${appt.patientName || "مريض"} · ${serviceName} · ${costEgp} ج${
+              labSynced > 0 ? ` · معمل ${labSynced} ج` : ""
+            }`
           );
           openDialog({ ...fresh, syncStatus: "synced", mainSite: {
             ...(appt.mainSite || {}),
@@ -1604,7 +1618,10 @@ async function saveCompletedVisitEdit() {
         try {
           const result = await syncAppointmentToMainSite(fresh);
           const code = result?.patientCode ? ` · ${result.patientCode}` : "";
-          showToast(`تم تعديل الفاتورة ومزامنتها${code}`);
+          const labSynced = moneyInt(result?.caseCostEgp ?? caseCostEgp);
+          const labMsg =
+            labSynced > 0 ? ` · معمل ${labSynced} ج قبل التوزيع` : "";
+          showToast(`تم تعديل الفاتورة ومزامنتها${code}${labMsg}`);
           openDialog({
             ...fresh,
             syncStatus: "synced",
@@ -1668,11 +1685,19 @@ async function savePayment() {
 
         const fresh = { ...appt, status: "completed", visit: visitPayload };
         try {
-          await syncAppointmentToMainSite(fresh);
+          const result = await syncAppointmentToMainSite(fresh);
+          const labSynced = moneyInt(
+            result?.caseCostEgp ?? visitCaseCostEgpOf(fresh.visit)
+          );
+          const basis = moneyInt(
+            result?.splitBasisEgp ?? Math.max(0, paidEgp - labSynced)
+          );
+          const labMsg =
+            labSynced > 0 ? ` · بعد المعمل ${basis} ج للتوزيع` : "";
           showToast(
             visitPayload.paymentStatus === "paid"
-              ? "تم تسجيل السداد بالكامل"
-              : `تم تسجيل دفعة ${paidEgp} ج · متبقي ${remainingBalance(costEgp, paidEgp)} ج`
+              ? `تم تسجيل السداد بالكامل${labMsg}`
+              : `تم تسجيل دفعة ${paidEgp} ج · متبقي ${remainingBalance(costEgp, paidEgp)} ج${labMsg}`
           );
           openDialog({ ...fresh, syncStatus: "synced" });
         } catch (syncErr) {
