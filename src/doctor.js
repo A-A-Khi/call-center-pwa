@@ -55,12 +55,13 @@ const editVisitTime = document.getElementById("editVisitTime");
 const editDetails = document.getElementById("editDetails");
 const dialogStatus = document.getElementById("dialogStatus");
 const dialogTitle = document.getElementById("dialogTitle");
+const primaryActionBtn = document.getElementById("primaryActionBtn");
+const moreMenu = document.getElementById("moreMenu");
+const moreActionsBtn = document.getElementById("moreActionsBtn");
+const moreActionsList = document.getElementById("moreActionsList");
 const saveApptBtn = document.getElementById("saveApptBtn");
 const cancelApptBtn = document.getElementById("cancelApptBtn");
 const deleteApptBtn = document.getElementById("deleteApptBtn");
-const confirmApptBtn = document.getElementById("confirmApptBtn");
-const completeVisitBtn = document.getElementById("completeVisitBtn");
-const saveVisitEditBtn = document.getElementById("saveVisitEditBtn");
 const visitCompletePanel = document.getElementById("visitCompletePanel");
 const visitCompleteTitle = document.getElementById("visitCompleteTitle");
 const visitCompleteHint = document.getElementById("visitCompleteHint");
@@ -758,6 +759,53 @@ function fillCompletedSummary(appt) {
   }
 }
 
+function closeMoreMenu() {
+  if (!moreActionsBtn || !moreActionsList) return;
+  moreActionsList.hidden = true;
+  moreActionsBtn.setAttribute("aria-expanded", "false");
+}
+
+function openMoreMenu() {
+  if (!moreActionsBtn || !moreActionsList) return;
+  moreActionsList.hidden = false;
+  moreActionsBtn.setAttribute("aria-expanded", "true");
+}
+
+function toggleMoreMenu() {
+  if (!moreActionsList) return;
+  if (moreActionsList.hidden) openMoreMenu();
+  else closeMoreMenu();
+}
+
+function syncMoreMenuVisibility() {
+  const items = [saveApptBtn, shareInvoiceBtn, retrySyncBtn, cancelApptBtn, deleteApptBtn].filter(
+    Boolean
+  );
+  const anyVisible = items.some((btn) => !btn.hidden);
+  if (moreMenu) moreMenu.hidden = !anyVisible;
+  if (!anyVisible) closeMoreMenu();
+}
+
+function setPrimaryAction(status) {
+  if (!primaryActionBtn) return;
+  if (status === "awaiting_doctor") {
+    primaryActionBtn.hidden = false;
+    primaryActionBtn.textContent = "تأكيد الموعد";
+    primaryActionBtn.dataset.action = "confirm";
+  } else if (status === "confirmed") {
+    primaryActionBtn.hidden = false;
+    primaryActionBtn.textContent = "إنهاء الزيارة وإصدار فاتورة";
+    primaryActionBtn.dataset.action = "complete";
+  } else if (status === "completed") {
+    primaryActionBtn.hidden = false;
+    primaryActionBtn.textContent = "حفظ تعديل الزيارة";
+    primaryActionBtn.dataset.action = "saveVisit";
+  } else {
+    primaryActionBtn.hidden = true;
+    primaryActionBtn.dataset.action = "";
+  }
+}
+
 function openDialog(appt) {
   const status = normalizeStatus(appt);
   editApptId.value = appt.id;
@@ -792,9 +840,7 @@ function openDialog(appt) {
   const scheduleLocked = status === "cancelled" || status === "completed";
   setScheduleFieldsDisabled(scheduleLocked);
 
-  confirmApptBtn.hidden = status !== "awaiting_doctor";
-  completeVisitBtn.hidden = status !== "confirmed";
-  saveVisitEditBtn.hidden = status !== "completed";
+  setPrimaryAction(status);
   shareInvoiceBtn.hidden = status !== "completed";
   if (paymentPanel) paymentPanel.hidden = status !== "completed";
   visitCompletePanel.hidden = !(status === "confirmed" || status === "completed");
@@ -841,6 +887,8 @@ function openDialog(appt) {
     completedSummary.hidden = true;
   }
 
+  closeMoreMenu();
+  syncMoreMenuVisibility();
   apptDialog.showModal();
 }
 
@@ -1379,7 +1427,7 @@ async function confirmAppointment() {
 
   const updatedAt = new Date().toISOString();
   await withBusy(
-    confirmApptBtn,
+    primaryActionBtn,
     async () => {
       try {
         await setDoc(
@@ -1450,7 +1498,7 @@ async function completeVisit() {
     visitDate: editVisitDate.value || appt.visitDate,
   });
   await withBusy(
-    completeVisitBtn,
+    primaryActionBtn,
     async () => {
       try {
         const visitPayload = {
@@ -1573,7 +1621,7 @@ async function saveCompletedVisitEdit() {
 
   const updatedAt = new Date().toISOString();
   await withBusy(
-    saveVisitEditBtn,
+    primaryActionBtn,
     async () => {
       try {
         const visitPayload = {
@@ -2145,23 +2193,41 @@ function bindUi() {
     showToast("تم تثبيت مواعيد الطبيب");
   });
 
+  if (primaryActionBtn) {
+    primaryActionBtn.addEventListener("click", () => {
+      const action = primaryActionBtn.dataset.action;
+      if (action === "confirm") confirmAppointment();
+      else if (action === "complete") completeVisit();
+      else if (action === "saveVisit") saveCompletedVisitEdit();
+    });
+  }
+
+  if (moreActionsBtn) {
+    moreActionsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMoreMenu();
+    });
+  }
+
+  if (moreActionsList) {
+    moreActionsList.addEventListener("click", () => {
+      closeMoreMenu();
+    });
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!moreMenu || moreMenu.hidden || moreActionsList?.hidden) return;
+    if (moreMenu.contains(e.target)) return;
+    closeMoreMenu();
+  });
+
+  apptDialog?.addEventListener("close", () => {
+    closeMoreMenu();
+  });
+
   saveApptBtn.addEventListener("click", () => {
     saveAppointmentEdits();
   });
-
-  confirmApptBtn.addEventListener("click", () => {
-    confirmAppointment();
-  });
-
-  completeVisitBtn.addEventListener("click", () => {
-    completeVisit();
-  });
-
-  if (saveVisitEditBtn) {
-    saveVisitEditBtn.addEventListener("click", () => {
-      saveCompletedVisitEdit();
-    });
-  }
 
   if (savePaymentBtn) {
     savePaymentBtn.addEventListener("click", () => {

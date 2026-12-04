@@ -256,14 +256,28 @@
       </div>
 
       <footer class="sheet-actions" id="sheetActions">
-        <button type="button" class="btn btn-danger" id="cancelApptBtn">إلغاء الموعد</button>
-        <button type="button" class="btn btn-danger" id="deleteApptBtn" hidden>حذف نهائي</button>
-        <button type="button" class="btn btn-ghost" id="saveApptBtn">حفظ التعديل</button>
-        <button type="button" class="btn btn-ghost" id="shareInvoiceBtn" hidden>مشاركة الفاتورة</button>
-        <button type="button" class="btn btn-primary" id="confirmApptBtn" hidden>تأكيد الموعد</button>
-        <button type="button" class="btn btn-primary" id="completeVisitBtn" hidden>إنهاء الزيارة وإصدار فاتورة</button>
-        <button type="button" class="btn btn-primary" id="saveVisitEditBtn" hidden>حفظ تعديل الزيارة</button>
-        <button type="button" class="btn btn-primary" id="retrySyncBtn" hidden>إعادة المزامنة للموقع</button>
+        <div class="sheet-actions-row">
+          <button type="button" class="btn btn-primary" id="primaryActionBtn" hidden>تأكيد الموعد</button>
+          <div class="more-menu" id="moreMenu" hidden>
+            <button
+              type="button"
+              class="btn btn-ghost"
+              id="moreActionsBtn"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="moreActionsList"
+            >
+              المزيد
+            </button>
+            <div class="more-menu-panel" id="moreActionsList" hidden role="menu">
+              <button type="button" class="more-menu-item" id="saveApptBtn" role="menuitem" hidden>حفظ التعديل</button>
+              <button type="button" class="more-menu-item" id="shareInvoiceBtn" role="menuitem" hidden>مشاركة الفاتورة</button>
+              <button type="button" class="more-menu-item" id="retrySyncBtn" role="menuitem" hidden>إعادة المزامنة للموقع</button>
+              <button type="button" class="more-menu-item is-danger" id="cancelApptBtn" role="menuitem" hidden>إلغاء الموعد</button>
+              <button type="button" class="more-menu-item is-danger" id="deleteApptBtn" role="menuitem" hidden>حذف نهائي</button>
+            </div>
+          </div>
+        </div>
       </footer>
     </form>
   </dialog>

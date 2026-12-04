@@ -807,7 +807,7 @@ input[type="number"]:focus {
 }
 
 .sheet-actions {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .dot.awaiting {
@@ -1125,8 +1125,81 @@ textarea:focus {
   padding: 0 1rem 1rem;
 }
 
-.sheet-actions .btn {
+.sheet-actions-row {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  align-items: stretch;
+}
+
+.sheet-actions-row > .btn-primary {
   flex: 1;
+}
+
+.sheet-actions-row > .btn-primary[hidden] + .more-menu,
+.sheet-actions-row > .more-menu:only-child {
+  flex: 1;
+}
+
+.more-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.more-menu > .btn {
+  min-width: 5.5rem;
+}
+
+.more-menu-panel {
+  position: absolute;
+  bottom: calc(100% + 0.4rem);
+  inset-inline-start: 0;
+  min-width: 12.5rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(20, 35, 45, 0.18);
+  z-index: 5;
+}
+
+.more-menu-panel[hidden] {
+  display: none;
+}
+
+.more-menu-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: right;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  min-height: var(--touch);
+  cursor: pointer;
+}
+
+.more-menu-item:hover,
+.more-menu-item:focus-visible {
+  background: rgba(17, 17, 17, 0.06);
+  outline: none;
+}
+
+.more-menu-item.is-danger {
+  color: var(--rose);
+}
+
+.more-menu-item.is-danger:hover,
+.more-menu-item.is-danger:focus-visible {
+  background: rgba(196, 92, 92, 0.1);
+}
+
+.more-menu-item[hidden] {
+  display: none;
 }
 
 .install-steps {
@@ -1257,7 +1330,24 @@ textarea:focus {
   }
 
   .sheet-actions {
+    flex-direction: column;
+  }
+
+  .sheet-actions-row {
     flex-direction: column-reverse;
+  }
+
+  .more-menu {
+    width: 100%;
+  }
+
+  .more-menu > .btn {
+    width: 100%;
+  }
+
+  .more-menu-panel {
+    inset-inline: 0;
+    min-width: 0;
   }
 }
 
