@@ -75,7 +75,10 @@ body {
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
+  box-sizing: border-box;
+  padding: 5px;
   background: #000;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
   display: block;

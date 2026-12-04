@@ -1950,14 +1950,9 @@ async function requestNotifications() {
   }
 
   if (Notification.permission === "granted") {
-    notifyBtn.textContent = "الإشعارات مفعّلة";
-    const ok = await notifyDoctor(
-      "مواعيد الطبيب",
-      "الإشعارات شغالة — هتوصلك تنبيه عند حجز جديد أو موعد قريب",
-      { tag: "doctor-test", renotify: true }
-    );
-    showToast(ok ? "تم إرسال إشعار تجريبي — لو ظهر يبقى الإشعارات تمام" : "الصلاحية موجودة لكن الإشعار اتفشل");
-    return ok;
+    updateNotifyButton();
+    showToast("الإشعارات مفعّلة بالفعل");
+    return true;
   }
 
   if (Notification.permission === "denied") {
@@ -1968,13 +1963,8 @@ async function requestNotifications() {
   const result = await Notification.requestPermission();
   updateNotifyButton();
   if (result === "granted") {
-    const ok = await notifyDoctor(
-      "مواعيد الطبيب",
-      "تم تفعيل الإشعارات بنجاح",
-      { tag: "doctor-enabled", renotify: true }
-    );
-    showToast(ok ? "تم تفعيل الإشعارات وإرسال تجربة" : "تم التفعيل لكن الإشعار التجريبي اتفشل");
-    return ok;
+    showToast("تم تفعيل الإشعارات");
+    return true;
   }
 
   showToast("لم يتم تفعيل الإشعارات");
@@ -1982,6 +1972,7 @@ async function requestNotifications() {
 }
 
 function updateNotifyButton() {
+  if (!notifyBtn) return;
   if (!("Notification" in window)) {
     if (isIosDevice() && !isStandaloneApp()) {
       notifyBtn.hidden = false;
@@ -1991,12 +1982,12 @@ function updateNotifyButton() {
     notifyBtn.hidden = true;
     return;
   }
-  notifyBtn.hidden = false;
   if (Notification.permission === "granted") {
-    notifyBtn.textContent = "تجربة إشعار";
-  } else {
-    notifyBtn.textContent = "تفعيل الإشعارات";
+    notifyBtn.hidden = true;
+    return;
   }
+  notifyBtn.hidden = false;
+  notifyBtn.textContent = "تفعيل الإشعارات";
 }
 
 function isIosDevice() {
