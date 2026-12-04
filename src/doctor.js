@@ -2161,10 +2161,12 @@ function bindUi() {
     renderAll();
   });
 
-  notifyBtn.addEventListener("click", async () => {
-    await withBusy(notifyBtn, () => requestNotifications());
-    updateNotifyButton();
-  });
+  if (notifyBtn) {
+    notifyBtn.addEventListener("click", async () => {
+      await withBusy(notifyBtn, () => requestNotifications());
+      updateNotifyButton();
+    });
+  }
 
   if (installBtn) {
     installBtn.addEventListener("click", () => {
